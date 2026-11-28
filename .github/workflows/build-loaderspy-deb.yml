@@ -1,0 +1,147 @@
+name: Build LoaderSpy DEB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Check out package repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools and Theos
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install dpkg fakeroot ldid
+          git clone --depth 1 https://github.com/theos/theos.git "$HOME/theos" >/dev/null 2>&1
+          xcrun --sdk iphoneos --show-sdk-path >/dev/null
+
+      - name: Extract supplied source privately
+        shell: bash
+        env:
+          SOURCE_ARCHIVE_B64: ${{ secrets.LOADERSPY_SOURCE_ZIP_B64 }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, os, shutil, stat, zipfile
+          from pathlib import Path, PurePosixPath
+
+          encoded = os.environ.get("SOURCE_ARCHIVE_B64", "")
+          if not encoded:
+              raise SystemExit("Source archive secret is missing")
+          temp = Path(os.environ["RUNNER_TEMP"])
+          archive = temp / "loaderspy-source.zip"
+          source = temp / "loaderspy-source"
+          archive.write_bytes(base64.b64decode(encoded, validate=True))
+          shutil.rmtree(source, ignore_errors=True)
+          source.mkdir(parents=True)
+          with zipfile.ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  name = info.filename
+                  path = PurePosixPath(name)
+                  mode = (info.external_attr >> 16) & 0xffff
+                  if path.is_absolute() or ".." in path.parts or (path.parts and ":" in path.parts[0]):
+                      raise SystemExit("Unsafe archive path rejected")
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit("Archive symlink rejected")
+              zf.extractall(source)
+
+          candidates = []
+          source_ext = {".m", ".mm", ".xm", ".x", ".c", ".cc", ".cpp"}
+          source_count = 0
+          for root, dirs, files in os.walk(source):
+              dirs[:] = [d for d in dirs if d != "__MACOSX"]
+              if "control" in files and Path(root).name.lower() != "debian":
+                  candidates.append(Path(root))
+              source_count += sum(Path(f).suffix.lower() in source_ext for f in files)
+          if len(candidates) != 1 or source_count < 1:
+              raise SystemExit("Could not identify one build root and at least one source file")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as envfile:
+              envfile.write(f"PROJECT_DIR={candidates[0]}\n")
+              envfile.write(f"SOURCE_ARCHIVE={archive}\n")
+          PY
+
+      - name: Configure and build package
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          mkdir -p layout/Library/MobileSubstrate/DynamicLibraries
+          python3 - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          root = Path(os.environ["PROJECT_DIR"])
+          target = root / "layout/Library/MobileSubstrate/DynamicLibraries"
+          for path in root.rglob("*.plist"):
+              rel = path.relative_to(root)
+              if len(rel.parts) >= 5 and rel.parts[:4] == ("layout", "Library", "MobileSubstrate", "DynamicLibraries"):
+                  continue
+              dest = target / path.name
+              if not dest.exists():
+                  shutil.copy2(path, dest)
+          PY
+          cat > Makefile <<'MAKEFILE'
+          export THEOS ?= $(HOME)/theos
+          TARGET := iphone:clang:latest:14.0
+          ARCHS := arm64
+          THEOS_PACKAGE_SCHEME := rootless
+          include $(THEOS)/makefiles/common.mk
+          TWEAK_NAME := LoaderSpy
+          LoaderSpy_FILES := $(shell find . -type f \( -name '*.xm' -o -name '*.x' -o -name '*.m' -o -name '*.mm' -o -name '*.c' -o -name '*.cc' -o -name '*.cpp' \))
+          LoaderSpy_FRAMEWORKS := Foundation UIKit
+          LoaderSpy_INSTALL_PATH := /Library/MobileSubstrate/DynamicLibraries
+          include $(THEOS_MAKE_PATH)/tweak.mk
+          MAKEFILE
+          if ! make package FINALPACKAGE=1 > "$RUNNER_TEMP/loaderspy-build.log" 2>&1; then
+            echo "Theos build failed; detailed source-related output was withheld."
+            exit 1
+          fi
+          DEB="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          test -n "$DEB"
+          dpkg-deb --info "$DEB" >/dev/null 2>&1
+          ARCH="$(dpkg-deb -f "$DEB" Architecture 2>/dev/null)"
+          case "$ARCH" in
+            iphoneos-arm64|iphoneos-arm64e|all) ;;
+            *) echo "Unsupported package architecture for this repository"; exit 1 ;;
+          esac
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$DEB" "$GITHUB_WORKSPACE/dist/"
+          echo "DEB_PATH=$GITHUB_WORKSPACE/dist/$(basename "$DEB")" >> "$GITHUB_ENV"
+          rm -f "$SOURCE_ARCHIVE"
+          rm -rf "$(dirname "$PROJECT_DIR")"
+
+      - name: Upload built DEB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: loaderspy-deb
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Add DEB and refresh public APT indexes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p debs
+          FILE="$(basename "$DEB_PATH")"
+          DEST="debs/$FILE"
+          if [ -e "$DEST" ]; then
+            echo "A package with this filename already exists; refusing to overwrite it."
+            exit 1
+          fi
+          cp "$DEB_PATH" "$DEST"
+          python3 scripts/generate-repo.py "$GITHUB_WORKSPACE" --prod >/dev/null
+          git config user.name "Manus Build Agent"
+          git config user.email "dev-agent@manus.ai"
+          git add "$DEST" Packages Packages.gz Packages.bz2 Packages.xz Release
+          if git diff --cached --quiet; then
+            echo "No repository changes to publish."
+            exit 1
+          fi
+          git commit -m "Add LoaderSpy DEB package and refresh APT indexes"
+          git push origin HEAD:main
