@@ -17,7 +17,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          brew install dpkg fakeroot ldid
+          brew install dpkg ldid
           git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos" >/dev/null 2>&1
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           xcrun --sdk iphoneos --show-sdk-path >/dev/null
