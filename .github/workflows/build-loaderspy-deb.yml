@@ -106,7 +106,7 @@ jobs:
           dpkg-deb --info "$DEB" >/dev/null 2>&1
           ARCH="$(dpkg-deb -f "$DEB" Architecture 2>/dev/null)"
           case "$ARCH" in
-            iphoneos-arm64|iphoneos-arm64e|all) ;;
+            iphoneos-arm64|iphoneos-arm64e|arm64|arm64e|all) ;;
             *) echo "Unsupported package architecture for this repository"; exit 1 ;;
           esac
           mkdir -p "$GITHUB_WORKSPACE/dist"
