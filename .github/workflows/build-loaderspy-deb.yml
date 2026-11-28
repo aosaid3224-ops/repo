@@ -78,13 +78,17 @@ jobs:
           from pathlib import Path
           root = Path(os.environ["PROJECT_DIR"])
           target = root / "layout/Library/MobileSubstrate/DynamicLibraries"
-          for path in root.rglob("*.plist"):
+          plists = [path for path in root.rglob("*") if path.is_file() and path.suffix.lower() == ".plist"]
+          for path in plists:
               rel = path.relative_to(root)
               if len(rel.parts) >= 5 and rel.parts[:4] == ("layout", "Library", "MobileSubstrate", "DynamicLibraries"):
                   continue
               dest = target / path.name
               if not dest.exists():
                   shutil.copy2(path, dest)
+          filter_plist = root / "LoaderSpy.plist"
+          if not filter_plist.exists() and plists:
+              shutil.copy2(plists[0], filter_plist)
           PY
           cat > Makefile <<'MAKEFILE'
           export THEOS ?= $(HOME)/theos
