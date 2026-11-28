@@ -113,6 +113,7 @@ jobs:
             print("Theos build failed; source content withheld.")
             print("Failure categories: " + (", ".join(found) if found else "unclassified"))
             PY
+            grep -E 'error:|fatal error|No such file|undefined|ld:' "$RUNNER_TEMP/loaderspy-build.log" | tail -30 || true
             exit 1
           fi
           DEB="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
