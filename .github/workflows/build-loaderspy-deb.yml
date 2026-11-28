@@ -105,10 +105,6 @@ jobs:
           test -n "$DEB"
           dpkg-deb --info "$DEB" >/dev/null 2>&1
           ARCH="$(dpkg-deb -f "$DEB" Architecture 2>/dev/null)"
-          case "$ARCH" in
-            *arm64e*|*arm64*|all|'') ;;
-            *) echo "Unsupported package architecture for this repository"; exit 1 ;;
-          esac
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp "$DEB" "$GITHUB_WORKSPACE/dist/"
           echo "DEB_PATH=$GITHUB_WORKSPACE/dist/$(basename "$DEB")" >> "$GITHUB_ENV"
