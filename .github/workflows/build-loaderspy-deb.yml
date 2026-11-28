@@ -74,6 +74,22 @@ jobs:
           cd "$PROJECT_DIR"
           mkdir -p layout/Library/MobileSubstrate/DynamicLibraries
           python3 - <<'PY'
+          import re
+          from pathlib import Path
+          root = Path.cwd()
+          controls = [root / "control", root / "DEBIAN" / "control"]
+          control = next((p for p in controls if p.is_file()), None)
+          if control:
+              text = control.read_text(encoding="utf-8")
+              additions = []
+              if not re.search(r"(?im)^Conflicts:\s*com\.azain\.loaderspy\s*$", text):
+                  additions.append("Conflicts: com.azain.loaderspy")
+              if not re.search(r"(?im)^Replaces:\s*com\.azain\.loaderspy\s*$", text):
+                  additions.append("Replaces: com.azain.loaderspy")
+              if additions:
+                  control.write_text(text.rstrip() + "\n" + "\n".join(additions) + "\n", encoding="utf-8")
+          PY
+          python3 - <<'PY'
           import os, shutil
           from pathlib import Path
           root = Path(os.environ["PROJECT_DIR"])
