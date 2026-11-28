@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - name: Check out package repository
         uses: actions/checkout@v4
@@ -18,8 +18,8 @@ jobs:
         run: |
           set -euo pipefail
           brew install dpkg fakeroot ldid
-          git clone --depth 1 https://github.com/theos/theos.git "$HOME/theos" >/dev/null 2>&1
-          git -C "$HOME/theos" submodule update --init --depth 1 >/dev/null 2>&1
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos" >/dev/null 2>&1
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           xcrun --sdk iphoneos --show-sdk-path >/dev/null
 
       - name: Extract supplied source privately
@@ -98,6 +98,7 @@ jobs:
           LoaderSpy_INSTALL_PATH := /Library/MobileSubstrate/DynamicLibraries
           include $(THEOS_MAKE_PATH)/tweak.mk
           MAKEFILE
+          make clean >/dev/null 2>&1 || true
           if ! make package FINALPACKAGE=1 > "$RUNNER_TEMP/loaderspy-build.log" 2>&1; then
             grep -E 'error:|fatal error|No such file|undefined|ld:' "$RUNNER_TEMP/loaderspy-build.log" | tail -30 || true
             echo '--- Theos build tail ---'
