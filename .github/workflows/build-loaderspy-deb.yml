@@ -88,7 +88,7 @@ jobs:
           cat > Makefile <<'MAKEFILE'
           export THEOS ?= $(HOME)/theos
           TARGET := iphone:clang:latest:14.0
-          ARCHS := arm64
+          ARCHS := arm64e
           THEOS_PACKAGE_SCHEME := rootless
           include $(THEOS)/makefiles/common.mk
           TWEAK_NAME := LoaderSpy
