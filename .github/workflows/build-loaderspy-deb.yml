@@ -19,6 +19,7 @@ jobs:
           set -euo pipefail
           brew install dpkg fakeroot ldid
           git clone --depth 1 https://github.com/theos/theos.git "$HOME/theos" >/dev/null 2>&1
+          git -C "$HOME/theos" submodule update --init --depth 1 >/dev/null 2>&1
           xcrun --sdk iphoneos --show-sdk-path >/dev/null
 
       - name: Extract supplied source privately
