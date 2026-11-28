@@ -98,22 +98,8 @@ jobs:
           include $(THEOS_MAKE_PATH)/tweak.mk
           MAKEFILE
           if ! make package FINALPACKAGE=1 > "$RUNNER_TEMP/loaderspy-build.log" 2>&1; then
-            python3 - "$RUNNER_TEMP/loaderspy-build.log" <<'PY'
-            import re, sys
-            text = open(sys.argv[1], errors="replace").read()
-            rules = {
-                "sdk_or_toolchain": r"SDK|xcrun|toolchain|iphoneos",
-                "missing_header": r"file not found|no such file or directory",
-                "compile_syntax": r"fatal error|undeclared|expected|unknown type|no member named",
-                "linker": r"undefined symbols|linker command failed|ld:",
-                "architecture": r"unsupported architecture|valid architectures|arm64e|arm64",
-                "theos_make": r"make\[[0-9]+\]|theos",
-            }
-            found = [name for name, pattern in rules.items() if re.search(pattern, text, re.I)]
-            print("Theos build failed; source content withheld.")
-            print("Failure categories: " + (", ".join(found) if found else "unclassified"))
-            PY
             grep -E 'error:|fatal error|No such file|undefined|ld:' "$RUNNER_TEMP/loaderspy-build.log" | tail -30 || true
+            echo "Theos build failed; compiler diagnostics shown above."
             exit 1
           fi
           DEB="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
