@@ -99,6 +99,8 @@ jobs:
           MAKEFILE
           if ! make package FINALPACKAGE=1 > "$RUNNER_TEMP/loaderspy-build.log" 2>&1; then
             grep -E 'error:|fatal error|No such file|undefined|ld:' "$RUNNER_TEMP/loaderspy-build.log" | tail -30 || true
+            echo '--- Theos build tail ---'
+            tail -80 "$RUNNER_TEMP/loaderspy-build.log" || true
             echo "Theos build failed; compiler diagnostics shown above."
             exit 1
           fi
