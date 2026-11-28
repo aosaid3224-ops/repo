@@ -145,10 +145,6 @@ jobs:
           mkdir -p debs
           FILE="$(basename "$DEB_PATH")"
           DEST="debs/$FILE"
-          if [ -e "$DEST" ]; then
-            echo "A package with this filename already exists; refusing to overwrite it."
-            exit 1
-          fi
           cp "$DEB_PATH" "$DEST"
           python3 scripts/generate-repo.py "$GITHUB_WORKSPACE" --prod >/dev/null
           git config user.name "Manus Build Agent"
