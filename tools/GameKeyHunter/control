@@ -1,0 +1,9 @@
+Package: com.azain.gamekeyhunter
+Name: Game Key Hunter
+Version: 9.0.0
+Architecture: iphoneos-arm64
+Description: Dynamic Key Hunter for Delta Force
+Maintainer: A-ZAIN
+Author: A-ZAIN
+Section: Tweaks
+Depends: mobilesubstrate
